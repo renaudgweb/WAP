@@ -23,6 +23,7 @@
         <p>
             <a href='cryptos.php'>Cryptos prices</a><br/>
             <a href='iss.php'>People in space</a><br/>
+            <a href='test.php'>Offline test</a><br/>
         </p>
 
         <?php echo $copyright; ?>

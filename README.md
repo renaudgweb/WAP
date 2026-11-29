@@ -47,15 +47,17 @@ The 9300i has 802.11b Wi-Fi, so it works without any carrier:
 4. Optional, to test the WAP 1.x path through Kannel over Wi-Fi: if the phone's access point
    settings let you set a WAP gateway, set it to the server's LAN IP, port 9201 (to verify on the device).
 
-#### Nokia 7110 (WAP 1.1, CSD only)
+#### Nokia 7110 (WAP 1.1, CSD or SMS bearer)
 
-The 7110 has no GPRS and no Wi-Fi: it only reaches WAP through a CSD data call, then Kannel (WSP on port 9201).
-With 2G shut down, the only way left is a **private GSM network**:
+The 7110 has no GPRS and no Wi-Fi. With 2G shut down, the only way left is a **private GSM network**
+(Osmocom + an SDR supported by osmo-trx, e.g. USRP B210), in a shielded enclosure: transmitting on GSM bands
+requires an authorization (Arcep in France).
 
-- Osmocom (osmo-bts-trx, osmo-bsc, osmo-msc…) with an SDR supported by osmo-trx (e.g. USRP B200/B210, LimeSDR).
-  CSD support in Osmocom is recent; check its current status before buying hardware.
-- Transmitting on GSM bands requires an authorization (ARCEP in France), or a shielded enclosure for lab tests.
-- Phone settings: data bearer, dial-up number of your CSD endpoint, gateway IP = Kannel server, port 9201.
+Kannel only receives WAP over UDP, and Osmocom supports CSD but has no interworking function (CSD → PPP/IP).
+So the lab uses the **SMS bearer** first, through `lab/wap_sms_bridge.py` (osmo-msc SMPP ↔ Kannel UDP),
+then experimental CSD to a GSM modem running pppd.
+
+Full lab documentation (in French): [docs/](docs/README.md).
 
 Keep decks small: the 7110 accepts about 1.4 KB of compiled WMLC per deck.
 
@@ -77,18 +79,19 @@ bearerbox-host = localhost
 ```
 
 Enable the wapbox in `/etc/default/kannel` (`START_WAPBOX=1`) and restart the `kannel` service.
+A ready-made lab configuration is in `lab/kannel.conf`.
 
 ### Checks
 
 Tools: `sudo apt install libxml2-utils kannel kannel-extras`
-(`xmllint` validates the WML against the DTD, Kannel compiles it to WMLC).
+(`xmllint` checks the WML is well-formed, Kannel's `wml_tester` compiles it to WMLC).
 
 ```
-for f in *.php; do php -l $f; done
-php -d display_errors=1 -d error_reporting=-1 cryptos.php | xmllint --noout -
+sh lab/check.sh
 ```
 
-Compile to WMLC as the gateway does, if `kannel-extras` provides `wml_tester` (check with `dpkg -L kannel-extras | grep wml`).
+It runs `php -l`, `xmllint`, the WMLC size check (< 1400 bytes), the MIME types, the SMS bridge self-test
+and, if Kannel is running, real WSP requests with `fakewap` on ports 9200 and 9201.
 
 ### Uninstall
 
@@ -146,15 +149,17 @@ Le 9300i a le Wi-Fi 802.11b, il fonctionne donc sans opérateur :
 4. Facultatif, pour tester le chemin WAP 1.x via Kannel en Wi-Fi : si les réglages du point d'accès
    permettent de définir une passerelle WAP, indiquer l'IP locale du serveur, port 9201 (à vérifier sur l'appareil).
 
-#### Nokia 7110 (WAP 1.1, CSD uniquement)
+#### Nokia 7110 (WAP 1.1, porteuse CSD ou SMS)
 
-Le 7110 n'a ni GPRS ni Wi-Fi : il n'accède au WAP que par un appel de données CSD, puis Kannel (WSP sur le port 9201).
-La 2G étant coupée, la seule solution restante est un **réseau GSM privé** :
+Le 7110 n'a ni GPRS ni Wi-Fi. La 2G étant coupée, la seule solution restante est un **réseau GSM privé**
+(Osmocom + une SDR prise en charge par osmo-trx, par ex. USRP B210), en enceinte blindée : émettre sur les bandes GSM
+demande une autorisation (Arcep en France).
 
-- Osmocom (osmo-bts-trx, osmo-bsc, osmo-msc…) avec une SDR prise en charge par osmo-trx (par ex. USRP B200/B210, LimeSDR).
-  La prise en charge du CSD dans Osmocom est récente : vérifier son état actuel avant d'acheter du matériel.
-- Émettre sur les bandes GSM demande une autorisation (ARCEP en France), ou une enceinte blindée pour des tests en labo.
-- Réglages du téléphone : support données, numéro d'appel de votre point d'accès CSD, IP de la passerelle = serveur Kannel, port 9201.
+Kannel ne reçoit le WAP que sur UDP, et Osmocom gère le CSD mais n'a pas de fonction d'interconnexion (CSD → PPP/IP).
+Le labo passe donc d'abord par la **porteuse SMS**, via `lab/wap_sms_bridge.py` (SMPP d'osmo-msc ↔ UDP de Kannel),
+puis par un CSD expérimental vers un modem GSM relié à pppd.
+
+Documentation complète du labo : [docs/](docs/README.md).
 
 Garder des decks légers : le 7110 accepte environ 1,4 Ko de WMLC compilé par deck.
 
@@ -176,18 +181,19 @@ bearerbox-host = localhost
 ```
 
 Activer le wapbox dans `/etc/default/kannel` (`START_WAPBOX=1`) et redémarrer le service `kannel`.
+Une configuration prête pour le labo se trouve dans `lab/kannel.conf`.
 
 ### Vérifications
 
 Outils : `sudo apt install libxml2-utils kannel kannel-extras`
-(`xmllint` valide le WML avec le DTD, Kannel le compile en WMLC).
+(`xmllint` vérifie que le WML est bien formé, `wml_tester` de Kannel le compile en WMLC).
 
 ```
-for f in *.php; do php -l $f; done
-php -d display_errors=1 -d error_reporting=-1 cryptos.php | xmllint --noout -
+sh lab/check.sh
 ```
 
-Compiler en WMLC comme le fait la passerelle, si `kannel-extras` fournit `wml_tester` (vérifier avec `dpkg -L kannel-extras | grep wml`).
+Le script lance `php -l`, `xmllint`, le contrôle de taille WMLC (< 1400 octets), les types MIME, l'auto-test du pont SMS
+et, si Kannel tourne, de vraies requêtes WSP avec `fakewap` sur les ports 9200 et 9201.
 
 ### Désinstallation
 
