@@ -22,6 +22,36 @@ Fichiers du labo, dans [`../lab/`](../lab) :
 - `wap_sms_bridge.py` : pont entre SMPP et UDP ;
 - `check.sh` : contrôles sans radio.
 
+## Reprendre le projet
+
+Situation au 29/11/2026 :
+
+- étapes 1 et 2 validées avec Kannel 1.4.5 et `php -S` ;
+- pont SMS testé jusqu'à Kannel ;
+- rien encore côté Osmocom.
+
+Prochaines étapes :
+
+1. **Kannel** : la config installée garde le mot de passe d'administration par défaut, `bar`. Pour installer celle du labo :
+
+   ```sh
+   sudo cp lab/kannel.conf /etc/kannel/kannel.conf
+   sudo nano /etc/kannel/kannel.conf      # remplacer admin-password
+   sudo systemctl restart kannel
+   ```
+
+2. **Apache** : copier le site, sans lien symbolique, car Apache ne peut pas traverser un dossier personnel en `750`. Ensuite, autoriser le `.htaccess` et refaire les contrôles :
+
+   ```sh
+   sudo rsync -a --delete --exclude .git ./ /var/www/html/WAP/
+   printf '<Directory /var/www/html/WAP>\n    AllowOverride FileInfo\n</Directory>\n' \
+     | sudo tee /etc/apache2/conf-available/wap.conf
+   sudo a2enconf wap && sudo systemctl restart apache2
+   sh lab/check.sh                        # tout doit être OK, WBMP compris
+   ```
+
+3. **Osmocom** : installer les paquets du dépôt Osmocom (voir [osmocom.md](osmocom.md#installation-ubuntu-2604)), puis faire l'étape 3 de la [feuille de route](tests-et-depannage.md#feuille-de-route), la simulation GSM sans radio.
+
 ## Pourquoi un réseau privé
 
 Les opérateurs français ferment la 2G :
